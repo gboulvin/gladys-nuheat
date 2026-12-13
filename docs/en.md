@@ -1,6 +1,6 @@
 # NuHeat
 
-NuHeat Signature underfloor heating thermostats: setpoint, mode, temperature
+NuHeat Signature underfloor heating thermostats: setpoint, mode, temperature. The thermostats are reached through the **NuHeat cloud** (MyNuHeat account): there is no local access.
 
 ## Installation
 
@@ -10,11 +10,24 @@ NuHeat Signature underfloor heating thermostats: setpoint, mode, temperature
 
 ## Configuration
 
-Open the **Configuration** tab of the integration and fill in the requested fields. Each field is explained on the screen. Save: the integration connects and shows its status.
+Open the **Configuration** tab and fill in:
+
+- **MyNuHeat e-mail** and **password**: your MyNuHeat account (https://www.mynuheat.com);
+- **Thermostat serial numbers**: one or several, separated by commas or spaces (printed on the thermostat, shown in the MyNuHeat app);
+- **Temporary hold**: hours a target set from Gladys holds before the schedule resumes (3 by default);
+- **Refresh interval**: how often the cloud is read (300 s by default, 60 s minimum).
+
+Save, then use **Test the connection**. The password is never logged.
 
 ## Usage
 
-The devices found by the integration show up in Gladys. You can add them to your dashboards and use them in your scenes.
+In the **Discovery** tab, scan and add the thermostats. Each one has four features: the **temperature**, the **target temperature** (controllable), the **mode** (0 = follow the schedule, 1 = temporary hold, 2 = permanent hold, controllable) and the **heating** state. Setting a target holds it temporarily (or permanently if the thermostat is already on a permanent hold); setting the mode to 0 resumes the schedule.
+
+## Scenes and dashboards
+
+**Triggers**: _Thermostat offline_, _Heating started or stopped_ (filter by thermostat and change).
+**Actions**: _Set the target temperature_, _Resume the schedule_, _Refresh the thermostats_.
+**Widget** _Thermostats_: temperature, target, heating state and mode of each thermostat, with a button to resume the schedule.
 
 ## Help
 

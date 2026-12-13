@@ -1,45 +1,51 @@
 // -----------------------------------------------------------------------------
-// Integration configuration.
-//
-// The configuration is filled in by the user in Gladys, from the `config_schema`
-// declared in `gladys-assistant-integration.json`. The SDK fetches it for you
-// (`gladys.getConfig()`) and notifies you of every change through
-// `gladys.onConfigUpdated()`.
-//
-// This module only provides defaults and normalizes the received object, so the
-// rest of the code never has to deal with `undefined`.
+// Integration configuration, filled in by the user from the `config_schema` of
+// the manifest. This module provides the defaults and normalizes the received
+// object, so the rest of the code never deals with `undefined`.
 // -----------------------------------------------------------------------------
 
 // Defaults: they MUST stay consistent with the `default` values declared in the
 // `config_schema` of the manifest.
 export const DEFAULT_CONFIG = {
-  latitude: 48.8566, // Paris
-  longitude: 2.3522,
-  unit: 'celsius', // 'celsius' | 'fahrenheit'
-  // Seconds between two reads of the polled sensors. Gladys polls at most once
-  // a minute: slower intervals are applied by skipping polls (see
-  // createPoller in src/devices/index.js).
+  email: '',
+  password: '',
+  serial_numbers: '',
+  // Hours a target set from Gladys holds before the schedule resumes.
+  hold_hours: 3,
+  // Seconds between two reads of the cloud. Gladys polls at most once a
+  // minute: slower intervals are applied by skipping polls (see the poller).
   poll_frequency: 300,
-  // Reserved key (NOT in config_schema): because the manifest declares both
-  // 'local' and 'cloud' in its `transports` field, Gladys shows a standard
-  // "Prefer the local connection" toggle and sends the user's choice here.
-  // Read-only for the integration; defaults to true.
-  GLADYS_PREFER_LOCAL: true,
 };
+
+// A household has a handful of thermostats: the cap keeps a typo from firing
+// dozens of cloud requests at every poll.
+export const MAX_THERMOSTATS = 12;
+
+/**
+ * Serial numbers typed by the user (separated by commas, spaces or lines),
+ * without duplicates.
+ */
+export function parseSerials(raw) {
+  const serials = String(raw ?? '')
+    .split(/[\s,;]+/)
+    .filter(Boolean);
+  return [...new Set(serials)].slice(0, MAX_THERMOSTATS);
+}
 
 /**
  * Merge the user config with the defaults.
  * @param {Record<string, unknown>} raw config returned by the SDK
  */
 export function normalizeConfig(raw = {}) {
+  const hold = Number(raw.hold_hours ?? DEFAULT_CONFIG.hold_hours);
+  const poll = Number(raw.poll_frequency ?? DEFAULT_CONFIG.poll_frequency);
   return {
     ...DEFAULT_CONFIG,
     ...raw,
-    // Force the types: config may arrive as strings from a form.
-    latitude: Number(raw.latitude ?? DEFAULT_CONFIG.latitude),
-    longitude: Number(raw.longitude ?? DEFAULT_CONFIG.longitude),
-    poll_frequency: Number(raw.poll_frequency ?? DEFAULT_CONFIG.poll_frequency),
-    // The preference is a boolean; anything but an explicit false means true.
-    GLADYS_PREFER_LOCAL: raw.GLADYS_PREFER_LOCAL !== false,
+    email: String(raw.email ?? '').trim(),
+    password: String(raw.password ?? ''),
+    serial_numbers: String(raw.serial_numbers ?? ''),
+    hold_hours: Number.isFinite(hold) && hold > 0 ? hold : DEFAULT_CONFIG.hold_hours,
+    poll_frequency: Number.isFinite(poll) && poll >= 60 ? poll : DEFAULT_CONFIG.poll_frequency,
   };
 }
