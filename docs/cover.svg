@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 534" width="800" height="534">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1f2a44"/>
+      <stop offset="1" stop-color="#3b2a3f"/>
+    </linearGradient>
+  </defs>
+  <rect width="800" height="534" fill="url(#bg)"/>
+  <!-- floor heating loop -->
+  <path d="M60 440 H700 a30 30 0 0 0 0 -60 H100 a30 30 0 0 1 0 -60 H700 a30 30 0 0 0 0 -60" fill="none" stroke="#ff7a2f" stroke-width="10" stroke-linecap="round"/>
+  <!-- heat waves -->
+  <g fill="none" stroke="#ffb067" stroke-width="7" stroke-linecap="round" opacity="0.9">
+    <path d="M610 235 q-14 -18 0 -36 q14 -18 0 -36"/>
+    <path d="M650 235 q-14 -18 0 -36 q14 -18 0 -36"/>
+    <path d="M690 235 q-14 -18 0 -36 q14 -18 0 -36"/>
+  </g>
+  <!-- thermostat -->
+  <rect x="90" y="70" width="170" height="170" rx="28" fill="#f4f1ec"/>
+  <circle cx="175" cy="155" r="60" fill="#2a3556"/>
+  <text x="175" y="172" font-family="sans-serif" font-size="46" font-weight="700" fill="#ffb067" text-anchor="middle">22°</text>
+  <text x="400" y="150" font-family="sans-serif" font-size="96" font-weight="700" fill="#ffffff">NuHeat</text>
+  <text x="404" y="200" font-family="sans-serif" font-size="30" fill="#ffb067">Underfloor heating</text>
+</svg>

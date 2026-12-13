@@ -1,153 +1,239 @@
 // -----------------------------------------------------------------------------
-// Device registry.
-//
-// Add or remove device types here. Each device lives in its own file and
-// exposes the same shape:
-//   - key                        : short identifier (used in logs)
-//   - deviceExternalId(gladys)   : the device external_id (for dispatch)
-//   - buildDevice(gladys, config): the discovery payload sent to Gladys. Every
-//     feature carries `name`, `min`, `max`, `read_only` and `has_feedback`,
-//     even a text or image one (min: 0, max: 0): see switchDevice.js
-//   - onPoll(gladys, config)      (optional): periodic read, for a device
-//     published with a `poll_frequency` (see createPoller below)
-//   - onSetValue(gladys, {...})   (optional): run a user command
-//   - onGetImage(gladys, {...})   (optional): fresh camera capture, resolved
-//     as an `image/jpg;base64,...` string (cameras only)
-//   - startPush(gladys, config)   (optional): subscribe to a real-time stream
-//   - transport(gladys, config)   (optional): effective transport of the
-//     device, shown as a badge in Gladys. Either a plain string ('local' |
-//     'cloud' | 'unreachable') or an object `{ transport, degraded, message }`
-//     to also flag the "works, but not nominal" state (orange dot + tooltip)
-//   - identify(gladys, {...})     (optional): make the physical device signal
-//     itself (blink...), used by the `identify` manifest action
-//   - actions                     (optional): manifest action handlers, keyed
-//     by the action `key` declared in gladys-assistant-integration.json
-//   - sceneTriggers               (optional): keys of the manifest
-//     `scene_triggers` the device fires with `gladys.publishSceneEvent`
+// The thermostats of the integration: the NuHeat cloud account does not list
+// them for us, so the user types their serial numbers in the configuration
+// (like in Home Assistant). This registry turns that list into Gladys devices
+// and runs everything that talks to the cloud: reads, commands, scene events.
 // -----------------------------------------------------------------------------
 
-import { DEVICE_POLL_FREQUENCIES } from '@gladysassistant/integration-sdk';
-import { weatherStation } from './weatherStation.js';
-import { switchDevice } from './switchDevice.js';
-import { light } from './light.js';
-import { plug } from './plug.js';
-import { motionSensor } from './motionSensor.js';
-import { camera } from './camera.js';
+import { createLogger, DEVICE_POLL_FREQUENCIES } from '@gladysassistant/integration-sdk';
+import { parseSerials } from '../config.js';
+import { NuHeatClient, SCHEDULE_MODE } from '../nuheat.js';
+import {
+  FEATURE,
+  MODE,
+  MODE_TO_SCHEDULE_MODE,
+  buildDevice,
+  deviceExternalId,
+  modeOf,
+  readingToStates,
+} from './thermostat.js';
 
-export const DEVICE_BLUEPRINTS = [weatherStation, switchDevice, light, plug, motionSensor, camera];
+const logger = createLogger({ name: 'thermostats' });
 
-// Every scene trigger key the devices fire: each one must be declared in the
-// manifest `scene_triggers` field, or the core answers 404 (see the tests).
-export const SCENE_TRIGGER_KEYS = DEVICE_BLUEPRINTS.flatMap((bp) => bp.sceneTriggers ?? []);
-
-/**
- * Build the discovery payload for Gladys (all devices).
- */
-export function buildDiscoveredDevices(gladys, config) {
-  return DEVICE_BLUEPRINTS.map((bp) => bp.buildDevice(gladys, config));
-}
-
-/**
- * Find the blueprint that owns a given device, from its external_id
- * (used to route onPoll / onSetValue / onGetImage to the right device).
- */
-export function findBlueprintByDevice(gladys, device) {
-  return DEVICE_BLUEPRINTS.find((bp) => bp.deviceExternalId(gladys) === device.external_id);
-}
+// Scene triggers fired here: each one must be declared in the manifest.
+export const THERMOSTAT_OFFLINE_TRIGGER = 'thermostat_offline';
+export const HEATING_CHANGED_TRIGGER = 'heating_changed';
+export const SCENE_TRIGGER_KEYS = [THERMOSTAT_OFFLINE_TRIGGER, HEATING_CHANGED_TRIGGER];
 
 // Gladys' poll ticks drift by a few milliseconds: a read due within the next
 // half-minute runs now, so a 300 s interval does not slip to 360 s.
 const POLL_TOLERANCE_MS = DEVICE_POLL_FREQUENCIES.EVERY_MINUTES / 2;
+const HEARTBEAT_MS = 30 * 60 * 1000;
 
-/**
- * Create the `onPoll` dispatcher: route the poll to the owner blueprint, at
- * the refresh interval the user chose (`poll_frequency` config, in seconds).
- *
- * Gladys polls a device at a fixed pace, read once when the device is
- * created and at most once a minute (DEVICE_POLL_FREQUENCIES). The polled
- * devices declare that minute, and the slower interval of the config is
- * applied here by skipping the polls in between: the user can change it at
- * any time, without re-creating the devices.
- *
- * Resolves `true` when the device was read, `false` when the poll was
- * skipped. A read that throws is retried at the next poll.
- */
-export function createPoller() {
-  const lastReads = new Map();
-  return async function pollDevice(gladys, device, config) {
-    const blueprint = findBlueprintByDevice(gladys, device);
-    if (!blueprint || typeof blueprint.onPoll !== 'function') {
+export class NuHeatService {
+  /**
+   * @param {object} gladys the SDK instance
+   * @param {{ fetchImpl?: typeof fetch, now?: () => number }} [options]
+   */
+  constructor(gladys, { fetchImpl, now = Date.now } = {}) {
+    this.gladys = gladys;
+    this.fetchImpl = fetchImpl;
+    this.now = now;
+    this.config = null;
+    this.client = null;
+    this.readings = new Map(); // serial -> last reading
+    this.lastPolls = new Map(); // serial -> timestamp of the last read
+    this.onChange = () => {};
+  }
+
+  /** Apply a (new) configuration; a login change drops the session. */
+  setConfig(config) {
+    const loginChanged =
+      !this.config ||
+      this.config.email !== config.email ||
+      this.config.password !== config.password;
+    this.config = config;
+    if (loginChanged || !this.client) {
+      this.client = new NuHeatClient({
+        email: config.email,
+        password: config.password,
+        fetchImpl: this.fetchImpl,
+      });
+      this.readings.clear();
+      this.lastPolls.clear();
+    }
+  }
+
+  get serials() {
+    return parseSerials(this.config?.serial_numbers);
+  }
+
+  externalId(serial) {
+    return deviceExternalId(this.gladys, serial);
+  }
+
+  serialOfDevice(device) {
+    return this.serials.find((serial) => this.externalId(serial) === device.external_id);
+  }
+
+  /** Discovery payload, enriched with what the cloud told about each one. */
+  buildDiscoveredDevices() {
+    return this.serials.map((serial) =>
+      buildDevice(this.gladys, serial, this.readings.get(serial)),
+    );
+  }
+
+  /** Read every thermostat (best effort) so discovery can name them. */
+  async loadReadings() {
+    for (const serial of this.serials) {
+      try {
+        await this.read(serial);
+      } catch (err) {
+        logger.warn(`Thermostat ${serial} not read: ${err.message}`);
+      }
+    }
+  }
+
+  /** Read one thermostat, publish its states, fire the scene triggers. */
+  async read(serial) {
+    const reading = await this.client.getThermostat(serial);
+    const previous = this.readings.get(serial);
+    this.readings.set(serial, reading);
+    this.lastPolls.set(serial, this.now());
+    await this.gladys.publishChangedStates(readingToStates(this.gladys, reading), {
+      heartbeat: HEARTBEAT_MS,
+    });
+    await this.fireEvents(previous, reading);
+    this.onChange();
+    return reading;
+  }
+
+  // Events fire on a CHANGE only: the first reading after a start is a
+  // baseline, not an event.
+  async fireEvents(previous, reading) {
+    if (!previous) {
+      return;
+    }
+    const device = this.externalId(reading.serial);
+    try {
+      if (previous.online && !reading.online) {
+        await this.gladys.publishSceneEvent(THERMOSTAT_OFFLINE_TRIGGER, {
+          device,
+          name: reading.room ?? reading.serial,
+        });
+      }
+      if (previous.heating !== reading.heating) {
+        await this.gladys.publishSceneEvent(HEATING_CHANGED_TRIGGER, {
+          device,
+          state: reading.heating ? 'started' : 'stopped',
+          temperature: reading.temperature,
+          target: reading.target,
+        });
+      }
+    } catch (err) {
+      logger.error('Scene event publication failed', err);
+    }
+  }
+
+  /**
+   * `onPoll` handler: read the thermostat at the interval the user chose
+   * (`poll_frequency`). Resolves `false` when the poll was skipped.
+   */
+  async poll(device) {
+    const serial = this.serialOfDevice(device);
+    if (!serial) {
       return false;
     }
-    const now = Date.now();
-    const lastRead = lastReads.get(device.external_id);
+    const last = this.lastPolls.get(serial);
     if (
-      lastRead !== undefined &&
-      now - lastRead < config.poll_frequency * 1000 - POLL_TOLERANCE_MS
+      last !== undefined &&
+      this.now() - last < this.config.poll_frequency * 1000 - POLL_TOLERANCE_MS
     ) {
       return false;
     }
-    await blueprint.onPoll(gladys, config);
-    lastReads.set(device.external_id, now);
+    await this.read(serial);
     return true;
-  };
-}
-
-/**
- * Build the `publishTransports` payload: one entry per blueprint that reports
- * its effective transport (dual-channel devices). Devices with a single,
- * obvious channel simply do not implement `transport()`.
- *
- * A blueprint returns either a plain transport string, or an object
- * `{ transport, degraded, message }` when it needs to flag a degraded state
- * (SDK v0.7+): "it works, but not in the nominal mode" — e.g. local preferred
- * but refused, falling back to cloud. Entries WITHOUT `degraded` clear a
- * previously published degraded state, so nominal blueprints have nothing
- * special to do.
- */
-export function buildTransportEntries(gladys, config) {
-  return DEVICE_BLUEPRINTS.filter((bp) => typeof bp.transport === 'function').map((bp) => {
-    const reported = bp.transport(gladys, config);
-    const entry = typeof reported === 'string' ? { transport: reported } : reported;
-    return { external_id: bp.deviceExternalId(gladys), ...entry };
-  });
-}
-
-/**
- * Make a device signal itself (blink...) so the user can spot it among
- * identical hardware. Resolves `false` when the device has no way to.
- *
- * Written once, reached from three surfaces: the `identify` manifest action
- * (Configuration screen), the `identify_device` scene action (src/scenes.js)
- * and the button of the `demo_status` dashboard widget (src/widgets.js).
- */
-export async function signalDevice(gladys, externalId, config) {
-  const blueprint = findBlueprintByDevice(gladys, { external_id: externalId });
-  if (!blueprint || typeof blueprint.identify !== 'function') {
-    return false;
   }
-  await blueprint.identify(gladys, { config });
-  return true;
-}
 
-/**
- * Handler of the `identify` manifest action: make the chosen device signal
- * itself, and say so under the button.
- *
- * `externalId` comes from the action's dynamic select (`"source": "devices"`
- * in the manifest): the Configuration screen populates the options with the
- * integration's OWN created devices (label = device name, value =
- * external_id), so the user never copies an identifier by hand.
- */
-export async function identifyDevice(gladys, externalId, config) {
-  if (!(await signalDevice(gladys, externalId, config))) {
-    return {
-      en: 'This device has no way to signal itself.',
-      fr: 'Cet appareil ne peut pas se signaler.',
-    };
+  /** Read every thermostat now (manual refresh); resolves how many answered. */
+  async refreshAll() {
+    let refreshed = 0;
+    for (const serial of this.serials) {
+      try {
+        await this.read(serial);
+        refreshed += 1;
+      } catch (err) {
+        logger.warn(`Thermostat ${serial} not refreshed: ${err.message}`);
+      }
+    }
+    return refreshed;
   }
-  return {
-    en: 'Look around: the device is signalling itself.',
-    fr: "Regardez autour de vous : l'appareil se signale.",
-  };
+
+  // The cloud is the source of truth: read before writing, so a hold keeps
+  // the current target and a new target keeps a permanent hold permanent.
+  async current(serial) {
+    return this.readings.get(serial) ?? this.read(serial);
+  }
+
+  holdUntil() {
+    return new Date(this.now() + this.config.hold_hours * 3_600_000);
+  }
+
+  /** Set the target temperature (°C). Keeps a permanent hold, else holds temporarily. */
+  async setTarget(serial, celsius) {
+    const reading = await this.current(serial);
+    const target = Math.min(reading.max, Math.max(reading.min, celsius));
+    const scheduleMode =
+      reading.scheduleMode === SCHEDULE_MODE.HOLD
+        ? SCHEDULE_MODE.HOLD
+        : SCHEDULE_MODE.TEMPORARY_HOLD;
+    await this.client.setThermostat(serial, {
+      scheduleMode,
+      target,
+      holdUntil: this.holdUntil(),
+    });
+    await this.read(serial);
+    return target;
+  }
+
+  /** Set the mode (a MODE value): schedule, temporary hold or permanent hold. */
+  async setMode(serial, mode) {
+    const scheduleMode = MODE_TO_SCHEDULE_MODE[mode];
+    if (scheduleMode === undefined) {
+      throw new Error(`Unknown mode ${mode}`);
+    }
+    const reading = await this.current(serial);
+    await this.client.setThermostat(serial, {
+      scheduleMode,
+      // A hold needs a setpoint: keep the current one.
+      target: mode === MODE.SCHEDULE ? undefined : reading.target,
+      holdUntil: this.holdUntil(),
+    });
+    return this.read(serial);
+  }
+
+  resumeSchedule(serial) {
+    return this.setMode(serial, MODE.SCHEDULE);
+  }
+
+  /** `onSetValue` handler. */
+  async setValue(device, feature, value) {
+    const serial = this.serialOfDevice(device);
+    if (!serial) {
+      throw new Error(`Unknown thermostat ${device.external_id}`);
+    }
+    const ids = this.gladys.externalIds('thermostat', serial);
+    if (feature.external_id === ids.feature(FEATURE.TARGET)) {
+      await this.setTarget(serial, Number(value));
+    } else if (feature.external_id === ids.feature(FEATURE.MODE)) {
+      await this.setMode(serial, Number(value));
+    } else {
+      throw new Error(`Feature ${feature.external_id} is read-only`);
+    }
+  }
+
+  modeOf(serial) {
+    const reading = this.readings.get(serial);
+    return reading ? modeOf(reading) : undefined;
+  }
 }

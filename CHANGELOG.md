@@ -12,6 +12,16 @@ the notes of the version's GitHub Release.
 
 ### Added
 
-- First version of the NuHeat integration, created from the Gladys JavaScript template.
+- First version of the NuHeat integration: NuHeat Signature underfloor heating thermostats through the NuHeat cloud (MyNuHeat account): temperature, target temperature, mode (schedule, temporary or permanent hold) and heating state.
+- Scene triggers (thermostat offline, heating started or stopped), scene actions (set the target, resume the schedule, refresh) and a dashboard widget.
+- Manifest texts and documentation in English, French, German and Spanish; cover image.
+
+### Changed
+
+- Updated `@gladysassistant/integration-sdk` to its latest version (0.16.1, already the one of the template).
+
+### Removed
+
+- The demo devices, weather provider, scene entries and widget of the template.
 
 [Unreleased]: https://github.com/gboulvin/gladys-nuheat/commits/main

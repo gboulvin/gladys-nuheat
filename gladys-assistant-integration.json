@@ -4,78 +4,129 @@
   "name": "NuHeat",
   "description": {
     "en": "NuHeat Signature underfloor heating thermostats: setpoint, mode, temperature",
-    "fr": "Intégration NuHeat pour Gladys Assistant.",
-    "de": "NuHeat-Integration für Gladys Assistant.",
-    "es": "Integración de NuHeat para Gladys Assistant."
+    "fr": "Thermostats de plancher chauffant NuHeat : consigne, mode, température",
+    "de": "NuHeat-Fußbodenheizung: Sollwert, Modus und Temperatur steuern",
+    "es": "Termostatos de suelo radiante NuHeat: consigna, modo y temperatura"
   },
   "version": "1.0.0",
   "docker_image": "ghcr.io/gboulvin/gladys-nuheat:1.0.0",
   "gladys_version": ">=5.1.0",
   "cover_image": "https://raw.githubusercontent.com/gboulvin/gladys-nuheat/main/cover.png",
   "categories": ["climate"],
-  "transports": ["local", "cloud"],
+  "transports": ["cloud"],
   "config_schema": [
     {
       "key": "intro",
       "type": "section",
-      "label": { "en": "Getting started", "fr": "Pour commencer" },
+      "label": {
+        "en": "Getting started",
+        "fr": "Pour commencer",
+        "de": "Erste Schritte",
+        "es": "Primeros pasos"
+      },
       "description": {
-        "en": "The demo weather station reads real data from the free Open-Meteo API: pick the coordinates to observe. No account, no API key.",
-        "fr": "La station météo de démonstration lit de vraies données via l'API gratuite Open-Meteo : choisissez les coordonnées à observer. Pas de compte, pas de clé d'API."
+        "en": "Enter the e-mail and password of your MyNuHeat account, then the serial number of each thermostat (printed on the thermostat and shown in the MyNuHeat app). The thermostats are reached through the NuHeat cloud.",
+        "fr": "Saisissez l'e-mail et le mot de passe de votre compte MyNuHeat, puis le numéro de série de chaque thermostat (imprimé sur le thermostat et visible dans l'application MyNuHeat). Les thermostats sont joints via le cloud NuHeat.",
+        "de": "Geben Sie E-Mail und Passwort Ihres MyNuHeat-Kontos ein, dann die Seriennummer jedes Thermostats (auf dem Thermostat aufgedruckt und in der MyNuHeat-App sichtbar). Die Thermostate werden über die NuHeat-Cloud erreicht.",
+        "es": "Introduzca el correo y la contraseña de su cuenta MyNuHeat, y luego el número de serie de cada termostato (impreso en el termostato y visible en la aplicación MyNuHeat). Los termostatos se controlan a través de la nube de NuHeat."
       },
       "links": [
         {
-          "url": "https://open-meteo.com/en/docs",
-          "label": { "en": "Open-Meteo documentation", "fr": "Documentation Open-Meteo" }
+          "url": "https://www.mynuheat.com",
+          "label": {
+            "en": "MyNuHeat account",
+            "fr": "Compte MyNuHeat",
+            "de": "MyNuHeat-Konto",
+            "es": "Cuenta MyNuHeat"
+          }
         }
       ]
     },
     {
-      "key": "latitude",
-      "type": "number",
-      "label": { "en": "Latitude", "fr": "Latitude" },
-      "description": {
-        "en": "Latitude used for the demo weather sensor.",
-        "fr": "Latitude utilisée par le capteur météo de démonstration."
+      "key": "email",
+      "type": "string",
+      "label": {
+        "en": "MyNuHeat e-mail",
+        "fr": "E-mail MyNuHeat",
+        "de": "MyNuHeat-E-Mail",
+        "es": "Correo MyNuHeat"
       },
-      "placeholder": { "en": "e.g. 48.8566", "fr": "ex. 48.8566" },
-      "required": true,
-      "default": 48.8566,
-      "min": -90,
-      "max": 90
+      "placeholder": {
+        "en": "e.g. name@example.com",
+        "fr": "ex. nom@exemple.com",
+        "de": "z. B. name@beispiel.de",
+        "es": "p. ej. nombre@ejemplo.com"
+      },
+      "required": true
     },
     {
-      "key": "longitude",
-      "type": "number",
-      "label": { "en": "Longitude", "fr": "Longitude" },
-      "description": {
-        "en": "Longitude used for the demo weather sensor.",
-        "fr": "Longitude utilisée par le capteur météo de démonstration."
+      "key": "password",
+      "type": "secret",
+      "label": {
+        "en": "MyNuHeat password",
+        "fr": "Mot de passe MyNuHeat",
+        "de": "MyNuHeat-Passwort",
+        "es": "Contraseña MyNuHeat"
       },
-      "placeholder": { "en": "e.g. 2.3522", "fr": "ex. 2.3522" },
-      "required": true,
-      "default": 2.3522,
-      "min": -180,
-      "max": 180
+      "required": true
     },
     {
-      "key": "unit",
-      "type": "select",
-      "label": { "en": "Temperature unit", "fr": "Unité de température" },
+      "key": "serial_numbers",
+      "type": "string",
+      "label": {
+        "en": "Thermostat serial numbers",
+        "fr": "Numéros de série des thermostats",
+        "de": "Seriennummern der Thermostate",
+        "es": "Números de serie de los termostatos"
+      },
+      "description": {
+        "en": "One or several serial numbers, separated by commas or spaces.",
+        "fr": "Un ou plusieurs numéros de série, séparés par des virgules ou des espaces.",
+        "de": "Eine oder mehrere Seriennummern, durch Kommas oder Leerzeichen getrennt.",
+        "es": "Uno o varios números de serie, separados por comas o espacios."
+      },
+      "placeholder": {
+        "en": "e.g. 123456789, 987654321",
+        "fr": "ex. 123456789, 987654321",
+        "de": "z. B. 123456789, 987654321",
+        "es": "p. ej. 123456789, 987654321"
+      },
+      "required": true
+    },
+    {
+      "key": "hold_hours",
+      "type": "number",
+      "label": {
+        "en": "Temporary hold (hours)",
+        "fr": "Maintien temporaire (heures)",
+        "de": "Vorübergehendes Halten (Stunden)",
+        "es": "Retención temporal (horas)"
+      },
+      "description": {
+        "en": "How long a target set from Gladys holds before the schedule resumes.",
+        "fr": "Durée pendant laquelle une consigne réglée depuis Gladys est maintenue avant la reprise du programme.",
+        "de": "Wie lange ein in Gladys gesetzter Sollwert gilt, bevor der Zeitplan weiterläuft.",
+        "es": "Tiempo que se mantiene una consigna fijada desde Gladys antes de reanudar el programa."
+      },
       "required": false,
-      "default": "celsius",
-      "options": [
-        { "value": "celsius", "label": { "en": "Celsius", "fr": "Celsius" } },
-        { "value": "fahrenheit", "label": { "en": "Fahrenheit", "fr": "Fahrenheit" } }
-      ]
+      "default": 3,
+      "min": 1,
+      "max": 24
     },
     {
       "key": "poll_frequency",
       "type": "number",
-      "label": { "en": "Refresh interval (s)", "fr": "Intervalle de rafraîchissement (s)" },
+      "label": {
+        "en": "Refresh interval (s)",
+        "fr": "Intervalle de rafraîchissement (s)",
+        "de": "Aktualisierungsintervall (s)",
+        "es": "Intervalo de actualización (s)"
+      },
       "description": {
-        "en": "How often sensors are polled, in seconds (one minute minimum).",
-        "fr": "Fréquence d'interrogation des capteurs, en secondes (une minute minimum)."
+        "en": "How often the NuHeat cloud is read, in seconds (one minute minimum).",
+        "fr": "Fréquence de lecture du cloud NuHeat, en secondes (une minute minimum).",
+        "de": "Wie oft die NuHeat-Cloud gelesen wird, in Sekunden (mindestens eine Minute).",
+        "es": "Frecuencia de lectura de la nube NuHeat, en segundos (mínimo un minuto)."
       },
       "required": false,
       "default": 300,
@@ -85,95 +136,292 @@
   ],
   "actions": [
     {
-      "key": "test_weather",
-      "label": { "en": "Test the weather provider", "fr": "Tester le fournisseur météo" },
-      "timeout_seconds": 30
-    },
-    {
-      "key": "identify",
-      "label": { "en": "Identify a device", "fr": "Identifier un appareil" },
-      "fields": [
-        {
-          "key": "device",
-          "type": "select",
-          "source": "devices",
-          "label": { "en": "Device", "fr": "Appareil" },
-          "required": true
-        }
-      ]
+      "key": "test_connection",
+      "label": {
+        "en": "Test the connection",
+        "fr": "Tester la connexion",
+        "de": "Verbindung testen",
+        "es": "Probar la conexión"
+      },
+      "timeout_seconds": 60
     }
   ],
   "scene_triggers": [
     {
-      "key": "motion_detected",
-      "label": { "en": "Motion detected", "fr": "Mouvement détecté" },
+      "key": "thermostat_offline",
+      "label": {
+        "en": "Thermostat offline",
+        "fr": "Thermostat hors ligne",
+        "de": "Thermostat offline",
+        "es": "Termostato sin conexión"
+      },
       "description": {
-        "en": "A demo motion sensor saw a person or an animal move.",
-        "fr": "Un détecteur de démonstration a vu bouger une personne ou un animal."
+        "en": "A thermostat lost its connection to the NuHeat cloud.",
+        "fr": "Un thermostat a perdu sa connexion au cloud NuHeat.",
+        "de": "Ein Thermostat hat die Verbindung zur NuHeat-Cloud verloren.",
+        "es": "Un termostato perdió la conexión con la nube de NuHeat."
       },
       "fields": [
         {
           "key": "device",
           "type": "select",
           "source": "devices",
-          "label": { "en": "Sensor", "fr": "Détecteur" }
+          "label": {
+            "en": "Thermostat",
+            "fr": "Thermostat",
+            "de": "Thermostat",
+            "es": "Termostato"
+          }
+        }
+      ],
+      "variables": [
+        {
+          "key": "name",
+          "type": "string",
+          "label": {
+            "en": "Thermostat name",
+            "fr": "Nom du thermostat",
+            "de": "Name des Thermostats",
+            "es": "Nombre del termostato"
+          }
+        }
+      ]
+    },
+    {
+      "key": "heating_changed",
+      "label": {
+        "en": "Heating started or stopped",
+        "fr": "Chauffe démarrée ou arrêtée",
+        "de": "Heizung gestartet oder gestoppt",
+        "es": "Calefacción iniciada o detenida"
+      },
+      "description": {
+        "en": "A thermostat started or stopped heating the floor.",
+        "fr": "Un thermostat a démarré ou arrêté de chauffer le sol.",
+        "de": "Ein Thermostat hat die Bodenheizung gestartet oder gestoppt.",
+        "es": "Un termostato empezó o dejó de calentar el suelo."
+      },
+      "fields": [
+        {
+          "key": "device",
+          "type": "select",
+          "source": "devices",
+          "label": {
+            "en": "Thermostat",
+            "fr": "Thermostat",
+            "de": "Thermostat",
+            "es": "Termostato"
+          }
         },
         {
-          "key": "target",
-          "type": "multi_select",
-          "label": { "en": "What moved", "fr": "Ce qui a bougé" },
+          "key": "state",
+          "type": "select",
+          "label": {
+            "en": "Change",
+            "fr": "Changement",
+            "de": "Änderung",
+            "es": "Cambio"
+          },
           "options": [
-            { "value": "person", "label": { "en": "Person", "fr": "Personne" } },
-            { "value": "animal", "label": { "en": "Animal", "fr": "Animal" } }
+            {
+              "value": "started",
+              "label": {
+                "en": "Started",
+                "fr": "Démarrée",
+                "de": "Gestartet",
+                "es": "Iniciada"
+              }
+            },
+            {
+              "value": "stopped",
+              "label": {
+                "en": "Stopped",
+                "fr": "Arrêtée",
+                "de": "Gestoppt",
+                "es": "Detenida"
+              }
+            }
           ]
         }
       ],
       "variables": [
         {
-          "key": "target",
+          "key": "state",
           "type": "string",
-          "label": { "en": "What moved", "fr": "Ce qui a bougé" }
+          "label": {
+            "en": "Change (started/stopped)",
+            "fr": "Changement (started/stopped)",
+            "de": "Änderung (started/stopped)",
+            "es": "Cambio (started/stopped)"
+          }
+        },
+        {
+          "key": "temperature",
+          "type": "number",
+          "label": {
+            "en": "Temperature (°C)",
+            "fr": "Température (°C)",
+            "de": "Temperatur (°C)",
+            "es": "Temperatura (°C)"
+          }
+        },
+        {
+          "key": "target",
+          "type": "number",
+          "label": {
+            "en": "Target (°C)",
+            "fr": "Consigne (°C)",
+            "de": "Sollwert (°C)",
+            "es": "Consigna (°C)"
+          }
         }
       ]
     }
   ],
   "scene_actions": [
     {
-      "key": "identify_device",
-      "label": { "en": "Identify a device", "fr": "Identifier un appareil" },
-      "description": {
-        "en": "Make a device signal itself (the demo light blinks).",
-        "fr": "Fait se signaler un appareil (la lampe de démonstration clignote)."
+      "key": "set_target_temperature",
+      "label": {
+        "en": "Set the target temperature",
+        "fr": "Régler la consigne",
+        "de": "Solltemperatur einstellen",
+        "es": "Fijar la temperatura objetivo"
       },
-      "timeout_seconds": 15,
+      "description": {
+        "en": "Hold a target temperature on a thermostat.",
+        "fr": "Maintient une température de consigne sur un thermostat.",
+        "de": "Hält eine Solltemperatur an einem Thermostat.",
+        "es": "Mantiene una temperatura objetivo en un termostato."
+      },
+      "timeout_seconds": 30,
       "fields": [
         {
           "key": "device",
           "type": "select",
           "source": "devices",
-          "label": { "en": "Device", "fr": "Appareil" },
+          "label": {
+            "en": "Thermostat",
+            "fr": "Thermostat",
+            "de": "Thermostat",
+            "es": "Termostato"
+          },
+          "required": true
+        },
+        {
+          "key": "temperature",
+          "type": "number",
+          "label": {
+            "en": "Temperature (°C)",
+            "fr": "Température (°C)",
+            "de": "Temperatur (°C)",
+            "es": "Temperatura (°C)"
+          },
+          "required": true,
+          "min": 5,
+          "max": 37
+        }
+      ],
+      "outputs": [
+        {
+          "key": "target",
+          "type": "number",
+          "label": {
+            "en": "Applied target (°C)",
+            "fr": "Consigne appliquée (°C)",
+            "de": "Angewendeter Sollwert (°C)",
+            "es": "Consigna aplicada (°C)"
+          }
+        }
+      ]
+    },
+    {
+      "key": "resume_schedule",
+      "label": {
+        "en": "Resume the schedule",
+        "fr": "Reprendre le programme",
+        "de": "Zeitplan fortsetzen",
+        "es": "Reanudar el programa"
+      },
+      "description": {
+        "en": "Put a thermostat back on its programmed schedule.",
+        "fr": "Remet un thermostat sur son programme.",
+        "de": "Setzt ein Thermostat auf seinen Zeitplan zurück.",
+        "es": "Devuelve un termostato a su programa."
+      },
+      "timeout_seconds": 30,
+      "fields": [
+        {
+          "key": "device",
+          "type": "select",
+          "source": "devices",
+          "label": {
+            "en": "Thermostat",
+            "fr": "Thermostat",
+            "de": "Thermostat",
+            "es": "Termostato"
+          },
           "required": true
         }
       ],
       "outputs": [
         {
-          "key": "signalled",
-          "type": "boolean",
-          "label": { "en": "Device signalled", "fr": "Appareil signalé" }
+          "key": "target",
+          "type": "number",
+          "label": {
+            "en": "Applied target (°C)",
+            "fr": "Consigne appliquée (°C)",
+            "de": "Angewendeter Sollwert (°C)",
+            "es": "Consigna aplicada (°C)"
+          }
+        }
+      ]
+    },
+    {
+      "key": "refresh",
+      "label": {
+        "en": "Refresh the thermostats",
+        "fr": "Rafraîchir les thermostats",
+        "de": "Thermostate aktualisieren",
+        "es": "Actualizar los termostatos"
+      },
+      "description": {
+        "en": "Read every thermostat from the NuHeat cloud now.",
+        "fr": "Lit tous les thermostats depuis le cloud NuHeat maintenant.",
+        "de": "Liest jetzt alle Thermostate aus der NuHeat-Cloud.",
+        "es": "Lee ahora todos los termostatos de la nube de NuHeat."
+      },
+      "timeout_seconds": 60,
+      "outputs": [
+        {
+          "key": "refreshed",
+          "type": "number",
+          "label": {
+            "en": "Thermostats refreshed",
+            "fr": "Thermostats rafraîchis",
+            "de": "Aktualisierte Thermostate",
+            "es": "Termostatos actualizados"
+          }
         }
       ]
     }
   ],
   "widgets": [
     {
-      "key": "demo_status",
-      "label": { "en": "Demo status", "fr": "État de la démo" },
-      "description": {
-        "en": "Live temperature and plug power, plug connection and observed location.",
-        "fr": "Température et puissance en direct, connexion de la prise, position observée."
+      "key": "thermostats",
+      "label": {
+        "en": "Thermostats",
+        "fr": "Thermostats",
+        "de": "Thermostate",
+        "es": "Termostatos"
       },
-      "icon": "activity",
-      "action_timeout_seconds": 15
+      "description": {
+        "en": "Temperature, target, heating state and mode of each thermostat.",
+        "fr": "Température, consigne, état de chauffe et mode de chaque thermostat.",
+        "de": "Temperatur, Sollwert, Heizzustand und Modus jedes Thermostats.",
+        "es": "Temperatura, consigna, estado de calefacción y modo de cada termostato."
+      },
+      "icon": "thermometer",
+      "action_timeout_seconds": 30
     }
   ]
 }
