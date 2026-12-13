@@ -10,6 +10,8 @@ the notes of the version's GitHub Release.
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-13
+
 ### Added
 
 - First version of the NuHeat integration: NuHeat Signature underfloor heating thermostats through the NuHeat cloud (MyNuHeat account): temperature, target temperature, mode (schedule, temporary or permanent hold) and heating state.
@@ -24,4 +26,5 @@ the notes of the version's GitHub Release.
 
 - The demo devices, weather provider, scene entries and widget of the template.
 
-[Unreleased]: https://github.com/gboulvin/gladys-nuheat/commits/main
+[Unreleased]: https://github.com/gboulvin/gladys-nuheat/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/gboulvin/gladys-nuheat/releases/tag/v1.1.0
